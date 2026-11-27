@@ -12,7 +12,7 @@ const BUILD = "__BUILD__";
 const VERSIONS = __VERSIONS__;
 const SHELL = `crafthub-shell-${BUILD}`;
 const SHELL_FILES = [
-  "./", "./ai.js", "./declutter.js", "./touch.js", "./look.js", "./ai/lightcraft-commands.json", "./manifest.webmanifest", "./versions.json", "./offline.json",
+  "./", "./ai.js", "./declutter.js", "./touch.js", "./look.js", "./lcrepair.js", "./ai/lightcraft-commands.json", "./manifest.webmanifest", "./versions.json", "./offline.json",
   "./icons/hub-192.png", "./icons/hub-512.png", "./icons/hub-maskable-512.png",
   "./icons/favicon-32.png", "./icons/apple-touch-icon.png",
   "./icons/photocraft.png", "./icons/filmcraft.png", "./icons/lightcraft.png", "./icons/effectcraft.png",
@@ -55,11 +55,12 @@ self.addEventListener("fetch", (event) => {
   if (url.pathname.endsWith("-config.json")) return; // app config files must stay live
 
   if (!app) {
-    // Hub: network first (so hub updates show up), cache when offline.
+    // Hub: network first (so hub updates show up), cache when offline. Always revalidate with the
+    // server ("no-cache"): an HTTP-cached old page would keep a device on the previous version.
     event.respondWith((async () => {
       const cache = await caches.open(SHELL);
       try {
-        const res = await fetch(req);
+        const res = await fetch(req.mode === "navigate" ? new Request(req.url, { cache: "no-cache", credentials: "same-origin" }) : new Request(req, { cache: "no-cache" }));
         if (res.ok && res.type === "basic") cache.put(req.mode === "navigate" ? "./" : req, res.clone()).catch(() => {});
         return res;
       } catch (e) {

@@ -127,6 +127,19 @@
   .tool:hover { border-color: #ffffff33; }
   .tool .ti { font-size: 28px; }
   .tool small { color: var(--muted); }
+  /* ---------- LightCraft repair (lcrepair.js) ---------- */
+  #lcrepair { position: fixed; inset: 0; z-index: 45; background: #000b; display: grid; place-items: center; padding: 16px; }
+  #lcrepair[hidden] { display: none; }
+  #lcrepair .lr-card { width: min(520px, 100%); background: var(--panel); border: 1px solid var(--line); border-radius: 16px; padding: 18px; box-shadow: 0 20px 60px #000c; }
+  #lcrepair h3 { margin: 0 0 10px; font-size: 18px; }
+  #lcrepair .lr-text { color: var(--muted); font-size: 14px; line-height: 1.6; margin: 0 0 12px; }
+  #lcrepair .lr-text b { color: var(--text); }
+  #lcrepair progress { width: 100%; accent-color: var(--accent); margin-bottom: 12px; }
+  #lcrepair progress[hidden], #lcrepair .lr-actions[hidden] { display: none; }
+  #lcrepair .lr-actions { display: flex; gap: 8px; justify-content: flex-end; }
+  #lcrepair button { border: 1px solid var(--line); background: var(--panel-2); color: var(--text); border-radius: 10px; padding: 10px 14px; font-size: 14px; }
+  #lcrepair button.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  .tab.closing { opacity: .5; pointer-events: none; }
   /* ---------- match look (look.js) ---------- */
   #look { position: fixed; inset: 0; z-index: 40; background: #000a; display: grid; place-items: center; padding: 12px; }
   #look[hidden] { display: none; }
@@ -395,10 +408,19 @@ fetch("versions.json").then(r => r.ok ? r.json() : {}).then(v => {
 }).catch(() => {});
 
 // ---- tabs / frames ----
+// Hooks for modules (lcrepair.js): run before an app's frame is created / removed.
+const beforeOpenHooks = {}, beforeCloseHooks = {}, opening = new Set();
 function openApp(id, opts = {}) {
   const a = byId[id]; if (!a) return;
   let entry = open.get(id);
   if (entry && opts.webgl && !entry.webgl) { closeApp(id, true); entry = null; }
+  if (!entry && beforeOpenHooks[id] && !opts.hooked) {
+    if (opening.has(id)) return;
+    opening.add(id);
+    Promise.resolve().then(() => beforeOpenHooks[id]()).catch(() => true)
+      .finally(() => { opening.delete(id); openApp(id, { ...opts, hooked: true }); });
+    return;
+  }
   if (!entry) {
     const frame = document.createElement("iframe");
     frame.title = a.name;
@@ -422,9 +444,11 @@ function openApp(id, opts = {}) {
   show(id);
 }
 
-function closeApp(id, silent = false) {
+async function closeApp(id, silent = false) {
   const e = open.get(id); if (!e) return;
   if (!silent && !confirm(`ปิด ${byId[id].name}? งานที่ยังไม่ได้ Save/Export อาจหาย`)) return;
+  // Let the app finish writing first (LightCraft: a catalog cut off mid-write can't be opened).
+  if (beforeCloseHooks[id]) { e.tab.classList.add("closing"); try { await beforeCloseHooks[id](e.frame); } catch {} }
   e.frame.remove(); e.tab.remove(); open.delete(id);
   if (current === id) show(silent ? null : ([...open.keys()].pop() ?? null));
 }
@@ -460,7 +484,8 @@ $("#home-btn").addEventListener("click", () => show(null));
 $("#reload").addEventListener("click", () => {
   if (!current) return;
   if (confirm("โหลดแอปนี้ใหม่? งานที่ยังไม่ได้บันทึกอาจหาย")) {
-    const f = open.get(current).frame; f.src = f.src;
+    const id = current, f = open.get(id).frame;
+    Promise.resolve(beforeCloseHooks[id]?.(f)).catch(() => {}).finally(() => { f.src = f.src; });
   }
 });
 
@@ -547,14 +572,17 @@ addEventListener("keydown", e => { if (e.key === "Escape") closeMore(); });
 // For the AI assistant (ai.js): which app is shown, and its frame.
 window.CraftHub = {
   get current() { return current; },
-  openApp, apps: APPS,
+  openApp, closeApp, apps: APPS,
   frameOf: id => open.get(id)?.frame || null,
+  beforeOpen: (id, f) => { beforeOpenHooks[id] = f; },
+  beforeClose: (id, f) => { beforeCloseHooks[id] = f; },
   onChange: f => changeListeners.push(f),
 };
 
 // Deep link: /#filmcraft opens that app (also used by the installed app's shortcuts).
 const start = location.hash.slice(1);
-if (byId[start]) openApp(start);
+// after the module scripts (ai.js, lcrepair.js…) have registered their hooks
+document.addEventListener("DOMContentLoaded", () => { if (byId[start]) openApp(start); });
 addEventListener("hashchange", () => { const id = location.hash.slice(1); if (byId[id] && id !== current) openApp(id); });
 
 // Phones in portrait: the apps are desktop-style, suggest landscape (once per session).
@@ -588,6 +616,16 @@ const offlineBanner = () => {
 };
 addEventListener("online", offlineBanner); addEventListener("offline", offlineBanner); offlineBanner();
 
+// A new hub version took over (its service worker activated): reload once so this page runs the
+// new files too, unless an app is open (that would lose unsaved work; it updates next visit).
+if ("serviceWorker" in navigator && navigator.serviceWorker.controller) {
+  let reloaded = false;
+  navigator.serviceWorker.addEventListener("controllerchange", () => {
+    // Only right after the page opened, with no app open and nothing running (a repair, a dialog).
+    if (reloaded || open.size || window.craftHubBusy || performance.now() > 8000) return;
+    reloaded = true; location.reload();
+  });
+}
 const swReady = "serviceWorker" in navigator
   ? navigator.serviceWorker.register("sw.js").catch(e => { console.warn("service worker:", e); return null; })
   : Promise.resolve(null);
@@ -685,5 +723,6 @@ if ("caches" in window) {
 <script type="module" src="declutter.js"></script>
 <script type="module" src="touch.js"></script>
 <script type="module" src="look.js"></script>
+<script type="module" src="lcrepair.js"></script>
 </body>
 </html>
