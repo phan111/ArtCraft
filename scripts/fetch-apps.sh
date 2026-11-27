@@ -52,7 +52,21 @@ while read -r app version; do
      && grep -q '\./snippets/' "$DIST/$app"/app/*.js 2>/dev/null; then
     cp -r "$DIST/$app/snippets" "$DIST/$app/app/snippets"
   fi
-  versions_json+="\"$app\":\"$version\","
+  # Local fixes: patches/<app>/ replaces files of that exact release (see patches/README.md).
+  label="$version"
+  P="$ROOT/patches/$app"
+  if [[ -f "$P/VERSION" && "$(tr -d '[:space:]' < "$P/VERSION")" == "$version" ]]; then
+    cp -r "$P/files/." "$DIST/$app/"
+    if [[ -f "$P/BUILD" ]]; then
+      # The page loads its glue and wasm with ?v=<build hash>: give the patched files their own.
+      sed -i -E "s/(const build = \")[^\"]*(\")/\1$(tr -d '[:space:]' < "$P/BUILD")\2/" "$DIST/$app/index.html"
+    fi
+    label="$(tr -d '[:space:]' < "$P/LABEL" 2>/dev/null || echo "$version+patched")"
+    echo "  patched $app $version -> $label"
+  elif [[ -d "$P" ]]; then
+    echo "  note: patches/$app is for $(cat "$P/VERSION" 2>/dev/null), not $version: not applied"
+  fi
+  versions_json+="\"$app\":\"$label\","
 done < "$ROOT/apps.txt"
 versions_json="${versions_json%,}}"
 

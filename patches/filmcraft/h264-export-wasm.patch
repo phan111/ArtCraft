@@ -1,0 +1,22 @@
+diff --git a/crates/h264enc/src/lib.rs b/crates/h264enc/src/lib.rs
+index c280e61f..08d267fd 100644
+--- a/crates/h264enc/src/lib.rs
++++ b/crates/h264enc/src/lib.rs
+@@ -567,14 +567,9 @@ impl<P: Pixel> Core<P> {
+         let threads = if cfg.threads == 0 { std::thread::available_parallelism().map_or(1, |n| n.get()) } else { cfg.threads };
+         let slices = if cfg.slices > 0 { cfg.slices.min(mbh) } else { threads.min(mbh.div_ceil(4)).max(1) };
+         #[cfg(feature = "threads")]
+-        let pool = Pool {
+-            pool: Some(
+-                rayon::ThreadPoolBuilder::new()
+-                    .num_threads(threads)
+-                    .build()
+-                    .map_err(|e| Error::InvalidConfig(format!("cannot build the {threads}-thread pool: {e}")))?,
+-            ),
+-        };
++        // A platform without threads (the browser build: wasm32 without atomics) can't build a
++        // pool; encode on the calling thread then, as the decoders do (`.build().ok()`).
++        let pool = Pool { pool: rayon::ThreadPoolBuilder::new().num_threads(threads).build().ok() };
+         #[cfg(not(feature = "threads"))]
+         let pool = Pool {};
+         let record_pass1 = cfg.pass == Pass::First;
