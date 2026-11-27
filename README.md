@@ -44,6 +44,19 @@ claude mcp add craft-hub -- node /path/to/craft-hub-mcp.mjs --origin https://<yo
 ตัวเชื่อมรับเฉพาะหน้าเว็บจาก `--origin` (และ localhost) และไม่อ่าน/รันอะไรในเครื่อง แค่ส่งคำสั่งแอปไปให้หน้าฮับ
 เครื่องมือที่ Claude ใช้: `hub_status`, `open_app`, `find_commands`, `run_command`, `ui_request`, `screenshot`, `wait`
 
+### 🎨 จับโทนจากภาพ (preset / LUT จากภาพตัวอย่าง)
+หน้าหลัก → เครื่องมือ หรือเมนู ⋯ → “จับโทนจากภาพ” (`hub/look.js`, ทำงานในเบราว์เซอร์ทั้งหมด)
+
+1. ใส่ **ภาพต้นแบบ** (โทนที่อยากได้) และ **ภาพของคุณ** (หรือกด “ใช้เฟรมปัจจุบันจาก FilmCraft”; ไม่ใส่ก็ได้ จะเทียบกับค่ากลาง)
+2. ดูก่อน/หลัง ปรับความแรง แล้วเลือก
+   - **→ LightCraft**: ตั้งสไลเดอร์ (Exposure, Contrast, Highlights/Shadows/Blacks, Temp/Tint, Saturation/Vibrance, Color Grading เงา/ไฮไลต์) ให้รูปที่เปิดอยู่ และบันทึกเป็น preset กลุ่ม “Craft Hub”
+   - **→ FilmCraft**: ใส่ Lumetri Color ให้คลิปที่เลือก (Basic + Faded Film + Shadow/Highlight Tint)
+   - **⬇ .cube**: 3D LUT 33³ (MKL colour transfer ใน Lab) ใช้กับ Lightroom/Camera Raw (Profile), Resolve, PhotoCraft (Color Lookup)
+   - **⬇ .xmp**: preset แบบ Lightroom/Camera Raw (ค่าประมาณ)
+
+preset เป็นค่าคร่าว ๆ จากสถิติสี (ความสว่าง/คอนทราสต์/สมดุลสี/ความอิ่ม/โทนเงา-ไฮไลต์) ส่วน .cube ตามโทนได้ใกล้กว่า
+FilmCraft เวอร์ชันเว็บยังนำเข้า LUT ไม่ได้ (`lut.import` ไม่รองรับบนเบราว์เซอร์) จึงส่งเป็นค่า Lumetri แทน
+
 ### จอสัมผัส (แท็บเล็ต/มือถือ)
 `hub/touch.js` ทำงานเองบนเครื่องที่เป็นจอสัมผัส (ปิด/เปิดที่เมนู ⋯ → “แถบปุ่มสำหรับจอสัมผัส”)
 

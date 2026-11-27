@@ -121,6 +121,52 @@
   #touchbar.folded .fold { transform: rotate(180deg); }
   #touchbar .typer { width: 90px; height: 36px; margin: 0 4px; border-radius: 8px; border: 1px solid var(--accent); background: var(--panel-2); color: var(--text); font-size: 16px; padding: 0 8px; }
 
+
+  .tools { display: grid; grid-template-columns: repeat(auto-fill, minmax(280px, 1fr)); gap: 12px; }
+  .tool { display: flex; gap: 12px; align-items: center; text-align: left; padding: 14px 16px; border-radius: 12px; border: 1px solid var(--line); background: var(--panel); color: var(--text); }
+  .tool:hover { border-color: #ffffff33; }
+  .tool .ti { font-size: 28px; }
+  .tool small { color: var(--muted); }
+  /* ---------- match look (look.js) ---------- */
+  #look { position: fixed; inset: 0; z-index: 40; background: #000a; display: grid; place-items: center; padding: 12px; }
+  #look[hidden] { display: none; }
+  #look .lk-card { width: min(720px, 100%); max-height: calc(100vh - 24px); overflow-y: auto; background: var(--panel); border: 1px solid var(--line); border-radius: 16px; box-shadow: 0 20px 60px #000c; }
+  #look header { display: flex; align-items: center; padding: 12px 14px; border-bottom: 1px solid var(--line); position: sticky; top: 0; background: var(--panel); z-index: 1; }
+  #look header .sp { flex: 1; }
+  #look header button { border: 0; background: none; color: var(--muted); font-size: 18px; padding: 4px 10px; border-radius: 8px; }
+  #look .lk-body { padding: 14px; display: grid; gap: 12px; }
+  #look .lk-inputs { display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
+  #look .lk-drop { aspect-ratio: 4/3; border: 2px dashed var(--line); border-radius: 12px; display: grid; place-items: center; text-align: center; cursor: pointer;
+    background: var(--panel-2) center/cover no-repeat; color: var(--text); font-size: 14px; position: relative; overflow: hidden; }
+  #look .lk-drop small { color: var(--muted); }
+  #look .lk-drop.has { border-style: solid; border-color: var(--accent); }
+  #look .lk-drop.has span { position: absolute; left: 8px; bottom: 8px; background: #000a; padding: 3px 8px; border-radius: 6px; font-size: 12px; }
+  #look .lk-drop.has span br, #look .lk-drop.has small { display: none; }
+  #look .lk-btn { border: 1px solid var(--line); background: var(--panel-2); color: var(--text); border-radius: 10px; padding: 10px 12px; font-size: 14px; }
+  #look .lk-btn.primary { background: var(--accent); border-color: var(--accent); color: #fff; font-weight: 600; }
+  #look .lk-btn:disabled { opacity: .6; }
+  #look .lk-row { display: flex; }
+  #look .lk-row .lk-btn { flex: 1; }
+  #look .lk-preview { display: grid; gap: 12px; }
+  #look .lk-preview[hidden] { display: none; }
+  #look .lk-compare { position: relative; border-radius: 12px; overflow: hidden; touch-action: none; cursor: ew-resize; background: #000; }
+  #look .lk-compare canvas { width: 100%; display: block; }
+  #look .lk-split { position: absolute; top: 0; bottom: 0; width: 2px; background: #fff; box-shadow: 0 0 6px #000; pointer-events: none; }
+  #look .lk-tag { position: absolute; top: 8px; font-size: 12px; background: #000a; padding: 2px 8px; border-radius: 6px; }
+  #look .lk-tag.l { left: 8px; } #look .lk-tag.r { right: 8px; }
+  #look .lk-tag[hidden], #look .lk-split[hidden] { display: none; }
+  #look .lk-strength, #look .lk-name { display: flex; align-items: center; gap: 10px; font-size: 14px; color: var(--muted); }
+  #look .lk-strength input { flex: 1; accent-color: var(--accent); }
+  #look .lk-name input { flex: 1; font: inherit; color: var(--text); background: var(--panel-2); border: 1px solid var(--line); border-radius: 8px; padding: 8px 10px; }
+  #look .lk-values summary { cursor: pointer; color: var(--muted); font-size: 14px; }
+  #look .lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; padding: 8px 2px; font-size: 13px; }
+  #look .lk-grid span { color: var(--muted); } #look .lk-grid b { justify-self: end; font-weight: 500; margin-top: -19px; }
+  #look .lk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+  #look .lk-msg { margin: 0; font-size: 14px; color: #5fd38d; min-height: 1.2em; }
+  #look .lk-msg.err { color: #ffb86b; }
+  #look .lk-hint { margin: 0; font-size: 12px; color: #80808e; }
+  @media (max-width: 520px) { #look .lk-actions { grid-template-columns: 1fr; } }
+
   /* ---------- ⋯ menu ---------- */
   #more-btn { font-size: 18px; line-height: 1; padding: 6px 12px; }
   #more-menu { position: fixed; top: calc(var(--bar) + 4px); right: 8px; z-index: 30; min-width: 240px; max-width: calc(100vw - 16px);
@@ -262,6 +308,11 @@
       <h1>Craft Hub</h1>
       <p class="lead">ศูนย์รวมเครื่องมือตัดต่อ แต่งภาพ และทำเอฟเฟกต์ ทำงานในเบราว์เซอร์ทั้งหมด ไฟล์ไม่ถูกส่งขึ้นเซิร์ฟเวอร์</p>
       <div class="grid" id="cards"></div>
+
+      <h3>เครื่องมือ</h3>
+      <div class="tools">
+        <button class="tool" onclick="window.CraftLook?.open()"><span class="ti">🎨</span><span><b>จับโทนจากภาพ</b><br><small>อัปโหลดภาพต้นแบบ → preset คร่าว ๆ ส่งเข้า LightCraft / FilmCraft หรือดาวน์โหลด .cube / .xmp</small></span></button>
+      </div>
 
       <h3>เวิร์กโฟลว์แนะนำ</h3>
       <div class="flow">
@@ -435,6 +486,7 @@ async function renderMore() {
   for (const [src, icon, text] of [["#install", "⤓", "ติดตั้ง Craft Hub เป็นแอป"], ["#popout", "↗", "เปิดแอปนี้ในแท็บใหม่"], ["#reload", "⟳", "โหลดแอปนี้ใหม่"]]) {
     parts.push(`<button class="mi-collapsed${$(src).hidden ? " off" : ""}" data-proxy="${src}">${icon} ${text}</button>`);
   }
+  parts.push(`<button data-tool="look">🎨 จับโทนจากภาพ → preset / LUT</button>`);
   parts.push(`<div class="sec">แอป</div>`);
   parts.push(`<button data-go="">🏠 หน้าหลัก</button>`);
   for (const a of APPS) parts.push(`<button data-go="${a.id}"><img src="icons/${a.id}.png" alt="" width="20" height="20" style="border-radius:5px"> ${a.name}${open.has(a.id) ? " ·  เปิดอยู่" : ""}</button>`);
@@ -470,6 +522,7 @@ moreBtn.addEventListener("click", async e => {
 });
 moreMenu.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
+  if (b.dataset.tool === "look") { closeMore(); window.CraftLook?.open(); return; }
   if (b.dataset.proxy) { closeMore(); $(b.dataset.proxy).click(); return; }
   if (b.dataset.go !== undefined) { closeMore(); b.dataset.go ? openApp(b.dataset.go) : show(null); return; }
   if (b.dataset.touchbar !== undefined) { window.CraftTouch?.set(b.dataset.touchbar === "1"); renderMore(); return; }
@@ -626,5 +679,6 @@ if ("caches" in window) {
 <script type="module" src="ai.js"></script>
 <script type="module" src="declutter.js"></script>
 <script type="module" src="touch.js"></script>
+<script type="module" src="look.js"></script>
 </body>
 </html>
