@@ -161,6 +161,11 @@
   #look .lk-values summary { cursor: pointer; color: var(--muted); font-size: 14px; }
   #look .lk-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 4px 14px; padding: 8px 2px; font-size: 13px; }
   #look .lk-grid span { color: var(--muted); } #look .lk-grid b { justify-self: end; font-weight: 500; margin-top: -19px; }
+  #look .lk-opts { display: grid; gap: 6px; font-size: 13px; color: var(--muted); }
+  #look .lk-opts label { display: flex; gap: 8px; align-items: center; }
+  #look .lk-opts input { width: 18px; height: 18px; accent-color: var(--accent); }
+  #look .lk-warn { margin: 0; font-size: 13px; color: #ffb86b; }
+  #look .lk-warn[hidden], #look [data-undo][hidden] { display: none; }
   #look .lk-actions { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
   #look .lk-msg { margin: 0; font-size: 14px; color: #5fd38d; min-height: 1.2em; }
   #look .lk-msg.err { color: #ffb86b; }

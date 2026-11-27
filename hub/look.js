@@ -128,8 +128,10 @@ function presetFrom(src, ref, k) {
     blacks: round(clamp(s(lift * 3), -60, 60)),
     temperature: round(clamp(s(dB * 3), -100, 100)),   // + warmer (b* = blue↔yellow)
     tint: round(clamp(s(dA * 3), -100, 100)),          // + magenta (a* = green↔magenta)
-    saturation: round(clamp(s((satRatio - 1) * 70), -80, 80)),
-    vibrance: round(clamp(s((satRatio - 1) * 45), -80, 80)),
+    // Gentle: a strongly negative pair (saturation + vibrance) reads as black and white.
+    saturation: round(clamp(s((satRatio - 1) * 50), -50, 50)),
+    vibrance: round(clamp(s((satRatio - 1) * 30), -40, 40)),
+    monoReference: ref.chroma < 5,
     fade: round(clamp(s(lift * 2.5), 0, 60)),
     shadowTone: { hue: round(sh.hue), sat: round(s(sh.sat)), off: sh.off.map(v => v * k) },
     highlightTone: { hue: round(hl.hue), sat: round(s(hl.sat)), off: hl.off.map(v => v * k) },
@@ -185,23 +187,64 @@ async function appApi(app, ms = 90000) {
   }
 }
 
-async function toLightCraft(p, name) {
+async function toLightCraft(p, name, opt = {}) {
   const api = await appApi("lightcraft");
   const cmd = async (id, prm) => { const v = await api.command(id, JSON.stringify(prm)); return typeof v === "string" ? (v ? JSON.parse(v) : null) : v; };
-  // LightCraft's white balance is in kelvin: shift from what the photo has now.
-  let temp = 6500;
-  try { temp = (await cmd("develop.controls", { section: "color" })).find(c => c.id === "wb.temp")?.value ?? 6500; } catch {}
+  // Without `ids` LightCraft edits every selected photo (after an import that is all of them):
+  // name the photos explicitly — the active one, or the selection when asked for.
+  const sel = (await cmd("library.state", {}))?.selection || {};
+  const ids = opt.allSelected ? (sel.ids || []) : (sel.active != null ? [sel.active] : []);
+  if (!ids.length) throw new Error("เปิดหรือเลือกรูปใน LightCraft ก่อน แล้วกดส่งอีกครั้ง");
+  const controls = await cmd("develop.controls", {});
+  const now = Object.fromEntries(controls.map(c => [c.id, c.value]));
   const values = {
     "light.exposure": p.exposure, "light.contrast": p.contrast, "light.highlights": p.highlights, "light.shadows": p.shadows,
-    "light.blacks": p.blacks, "wb.temp": clamp(round(temp * 2 ** (p.temperature / 100)), 2000, 50000), "wb.tint": clamp(p.tint, -150, 150),
+    "light.blacks": p.blacks, "wb.temp": clamp(round((now["wb.temp"] ?? 6500) * 2 ** (p.temperature / 100)), 2000, 50000), "wb.tint": clamp(p.tint, -150, 150),
     "color.saturation": p.saturation, "color.vibrance": p.vibrance,
     "grading.shadows.hue": p.shadowTone.hue, "grading.shadows.sat": p.shadowTone.sat,
     "grading.highlights.hue": p.highlightTone.hue, "grading.highlights.sat": p.highlightTone.sat,
   };
-  await cmd("develop.set", { values });
+  // What each photo had before, to put back with "restore" (values and the white balance mode:
+  // setting a temperature turns "As Shot" into "Custom").
+  const before = [];
+  for (const id of ids) {
+    let g = null; try { g = await cmd("develop.get", { id }); } catch {}
+    const old = g ? flattenDevelop(g) : (id === sel.active ? now : {});
+    before.push({ id, wbMode: g?.wb?.mode, values: Object.fromEntries(Object.keys(values).map(k => [k, old[k] ?? defaultOf(controls, k)])) });
+  }
+  await cmd("develop.set", { values, ids });
   let preset = null;
-  try { preset = await cmd("preset.create", { name, group: "Craft Hub" }); } catch {}
-  return { values, preset };
+  if (opt.savePreset) {
+    if (sel.active != null && !ids.includes(sel.active)) await cmd("library.select", { ids: [ids[0]], active: ids[0] });
+    try { preset = await cmd("preset.create", { name, group: "Craft Hub" }); } catch {}
+  }
+  const undo = async () => {
+    const keep = (await cmd("library.state", {}))?.selection || sel;
+    for (const b of before) {
+      await cmd("develop.set", { values: b.values, ids: [b.id] });
+      if (b.wbMode && b.wbMode !== "custom") {
+        // develop.wb acts on the selection: select the photo alone for it
+        await cmd("library.select", { ids: [b.id], active: b.id });
+        await cmd("develop.wb", { mode: b.wbMode });
+      }
+    }
+    if (keep.ids?.length) await cmd("library.select", { ids: keep.ids, active: keep.active ?? keep.ids[0] });
+  };
+  return { ids, values, preset, undo };
+}
+const defaultOf = (controls, id) => controls.find(c => c.id === id)?.default ?? 0;
+// develop.get → {"light.exposure": …} for the controls we set
+function flattenDevelop(g) {
+  const out = {};
+  const L = g.light || {}, C = g.color || {}, W = g.wb || {}, G = g.grading || {};
+  const put = (k, v) => { if (typeof v === "number") out[k] = v; };
+  put("light.exposure", L.exposure); put("light.contrast", L.contrast); put("light.highlights", L.highlights);
+  put("light.shadows", L.shadows); put("light.blacks", L.blacks);
+  put("wb.temp", W.temp ?? W.temperature); put("wb.tint", W.tint);
+  put("color.saturation", C.saturation); put("color.vibrance", C.vibrance);
+  put("grading.shadows.hue", G.shadows?.hue); put("grading.shadows.sat", G.shadows?.sat ?? G.shadows?.saturation);
+  put("grading.highlights.hue", G.highlights?.hue); put("grading.highlights.sat", G.highlights?.sat ?? G.highlights?.saturation);
+  return out;
 }
 
 function tintHex(off, strength = 1.6) {
@@ -257,6 +300,11 @@ ui.innerHTML = `
       <label class="lk-strength">ความแรง <input type="range" min="0" max="100" value="75"><output>75%</output></label>
       <details class="lk-values"><summary>ค่าที่ดึงได้ (preset คร่าว ๆ)</summary><div class="lk-grid"></div></details>
       <label class="lk-name">ชื่อ <input value="Craft Look" maxlength="60"></label>
+      <div class="lk-opts">
+        <label><input type="checkbox" data-opt="allSelected"> LightCraft: ใช้กับ<b>ทุกรูปที่เลือก</b> (ปกติใช้เฉพาะรูปที่เปิดอยู่)</label>
+        <label><input type="checkbox" data-opt="savePreset"> LightCraft: บันทึกเป็น preset ด้วย</label>
+      </div>
+      <p class="lk-warn" hidden>⚠ ภาพต้นแบบเกือบเป็นขาวดำ: ผลจะซีดลงมาก ถ้าไม่ได้อยากได้ภาพขาวดำ ให้ลดความแรง หรือเลือกภาพต้นแบบที่มีสี</p>
       <div class="lk-actions">
         <button data-send="lightcraft" class="lk-btn primary">→ LightCraft</button>
         <button data-send="filmcraft" class="lk-btn primary">→ FilmCraft (คลิปที่เลือก)</button>
@@ -264,7 +312,8 @@ ui.innerHTML = `
         <button data-dl="xmp" class="lk-btn">⬇ .xmp (Lightroom)</button>
       </div>
       <p class="lk-msg" aria-live="polite"></p>
-      <p class="lk-hint">LightCraft: ตั้งค่าสไลเดอร์ให้รูปที่เปิดอยู่ แล้วบันทึกเป็น preset กลุ่ม “Craft Hub” · FilmCraft: ใส่ Lumetri Color ให้คลิปที่เลือก ·
+      <button data-undo class="lk-btn" hidden>↶ คืนค่ารูปเดิมใน LightCraft</button>
+      <p class="lk-hint">LightCraft: ตั้งค่าสไลเดอร์ให้รูปที่เปิดอยู่ (หรือทุกรูปที่เลือก ถ้าติ๊กไว้) · FilmCraft: ใส่ Lumetri Color ให้คลิปที่เลือก ·
         .cube ใช้ได้กับ Lightroom (Profile), Camera Raw, Resolve, PhotoCraft (Color Lookup) · preset เป็นค่าโดยประมาณ ปรับต่อเองได้</p>
     </div>
   </div>
@@ -314,6 +363,7 @@ async function drawPreview() {
 }
 function renderValues() {
   const p = state.preset; if (!p) return;
+  $(".lk-warn", ui).hidden = !p.monoReference;
   const rows = [["Exposure", p.exposure], ["Contrast", p.contrast], ["Highlights", p.highlights], ["Shadows", p.shadows], ["Blacks", p.blacks],
     ["Temperature", p.temperature], ["Tint", p.tint], ["Saturation", p.saturation], ["Vibrance", p.vibrance], ["Fade", p.fade],
     ["Shadow tone", `${p.shadowTone.hue}° / ${p.shadowTone.sat}`], ["Highlight tone", `${p.highlightTone.hue}° / ${p.highlightTone.sat}`]];
@@ -338,11 +388,19 @@ const moveSplit = e => { const r = cmp.getBoundingClientRect(); state.split = cl
 cmp.addEventListener("pointerdown", e => { cmp.setPointerCapture(e.pointerId); moveSplit(e); });
 cmp.addEventListener("pointermove", e => { if (e.buttons) moveSplit(e); });
 
+let lastUndo = null;
 const name = () => ($(".lk-name input", ui).value.trim() || "Craft Look");
 const fileName = ext => name().replace(/[^\p{L}\p{N} _-]+/gu, "").trim().replace(/\s+/g, "_") + ext;
 ui.addEventListener("click", async e => {
   const b = e.target.closest("button"); if (!b) return;
   if (b.dataset.x !== undefined) return show(false);
+  if (b.dataset.undo !== undefined) {
+    if (!lastUndo) return;
+    b.disabled = true;
+    try { await lastUndo(); lastUndo = null; b.hidden = true; msg("คืนค่าเดิมให้รูปใน LightCraft แล้ว"); } catch (err) { msg("คืนค่าไม่สำเร็จ: " + (err.message || err), true); }
+    finally { b.disabled = false; }
+    return;
+  }
   if (!state.preset) return;
   if (b.dataset.dl === "cube") return download(fileName(".cube"), cubeText(state.tr, state.k, name()), "text/plain");
   if (b.dataset.dl === "xmp") return download(fileName(".xmp"), xmpText(state.preset, name()), "application/rdf+xml");
@@ -350,8 +408,10 @@ ui.addEventListener("click", async e => {
     b.disabled = true; msg(`กำลังส่งไป ${b.dataset.send === "lightcraft" ? "LightCraft" : "FilmCraft"}…`);
     try {
       if (b.dataset.send === "lightcraft") {
-        const r = await toLightCraft(state.preset, name());
-        msg(`ตั้งค่าให้รูปที่เปิดอยู่ใน LightCraft แล้ว${r.preset ? ` และบันทึก preset “${name()}”` : ""} · ใช้กับรูปอื่นได้จากแผง Presets`);
+        const opt = Object.fromEntries([...ui.querySelectorAll("[data-opt]")].map(i => [i.dataset.opt, i.checked]));
+        const r = await toLightCraft(state.preset, name(), opt);
+        lastUndo = r.undo; $("[data-undo]", ui).hidden = false;
+        msg(`ตั้งค่าให้ ${r.ids.length === 1 ? "รูปที่เปิดอยู่" : `${r.ids.length} รูป`} ใน LightCraft แล้ว${r.preset ? ` และบันทึก preset “${name()}”` : ""}`);
       } else {
         const r = await toFilmCraft(state.preset);
         msg(`ใส่ Lumetri ให้ ${r.clips.length} คลิปใน FilmCraft แล้ว · ปรับต่อได้ในแผง Lumetri Color`);
