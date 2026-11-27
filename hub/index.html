@@ -316,7 +316,7 @@
 
       <h3>เครื่องมือ</h3>
       <div class="tools">
-        <button class="tool" onclick="window.CraftLook?.open()"><span class="ti">🎨</span><span><b>จับโทนจากภาพ</b><br><small>อัปโหลดภาพต้นแบบ → preset คร่าว ๆ ส่งเข้า LightCraft / FilmCraft หรือดาวน์โหลด .cube / .xmp</small></span></button>
+        <button class="tool" onclick="window.CraftLook?.open()"><span class="ti">🎨</span><span><b>จับโทนจากภาพ</b><br><small>อัปโหลดภาพต้นแบบ → ดาวน์โหลด LUT (.cube) หรือ preset Lightroom (.xmp)</small></span></button>
       </div>
 
       <h3>เวิร์กโฟลว์แนะนำ</h3>
@@ -491,7 +491,7 @@ async function renderMore() {
   for (const [src, icon, text] of [["#install", "⤓", "ติดตั้ง Craft Hub เป็นแอป"], ["#popout", "↗", "เปิดแอปนี้ในแท็บใหม่"], ["#reload", "⟳", "โหลดแอปนี้ใหม่"]]) {
     parts.push(`<button class="mi-collapsed${$(src).hidden ? " off" : ""}" data-proxy="${src}">${icon} ${text}</button>`);
   }
-  parts.push(`<button data-tool="look">🎨 จับโทนจากภาพ → preset / LUT</button>`);
+  parts.push(`<button data-tool="look">🎨 จับโทนจากภาพ → LUT / .xmp</button>`);
   parts.push(`<div class="sec">แอป</div>`);
   parts.push(`<button data-go="">🏠 หน้าหลัก</button>`);
   for (const a of APPS) parts.push(`<button data-go="${a.id}"><img src="icons/${a.id}.png" alt="" width="20" height="20" style="border-radius:5px"> ${a.name}${open.has(a.id) ? " ·  เปิดอยู่" : ""}</button>`);
